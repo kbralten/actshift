@@ -290,18 +290,15 @@ class ActivationRepository(
         preLoggedAtEpochMs = nowMs,
       ),
     )
-    val timerEnd = if (startTimer) nowMs + activity.durationMinutes * 60_000L else null
+    val completionTriggerMs = nowMs + activity.durationMinutes * 60_000L
+    val timerEnd = if (startTimer) completionTriggerMs else null
     scheduledActivityDao.markInProgress(activityId, startedAtMs = nowMs, timerEndMs = timerEnd)
     notificationHelper.cancelNotificationsForActivity(activityId)
     alarmScheduler.cancelAlarmsForActivity(activityId)
 
-    val completionTriggerMs =
-      if (timerEnd != null) {
-        notificationHelper.showActiveTimerNotification(activity, timerEnd)
-        timerEnd
-      } else {
-        nowMs + maxOf(activity.durationMinutes, 15) * 60_000L
-      }
+    if (timerEnd != null) {
+      notificationHelper.showActiveTimerNotification(activity, timerEnd)
+    }
     alarmScheduler.scheduleCompletionAlarm(activityId, completionTriggerMs, nowMs)
     widgetUpdater.requestUpdate()
   }
@@ -370,19 +367,17 @@ class ActivationRepository(
     widgetUpdater.requestUpdate()
   }
 
-  suspend fun handleStartAlarmFired(activityId: Long, nowMs: Long = System.currentTimeMillis()) {
+  suspend fun handleStartAlarmFired(activityId: Long) {
     val activity = scheduledActivityDao.getById(activityId) ?: return
     if (activity.status != ActivityStatus.SCHEDULED) return
     notificationHelper.showStartNotification(activity)
-    val completionTrigger = maxOf(activity.scheduledStartEpochMs, nowMs) + maxOf(activity.durationMinutes, 15) * 60_000L
-    alarmScheduler.scheduleCompletionAlarm(activity.id, completionTrigger, nowMs)
   }
 
   suspend fun handleCompletionAlarmFired(activityId: Long) {
     val activityWithLog = activationLogDao.getActivityWithLog(activityId) ?: return
-    val status = activityWithLog.activity.status
-    if (status == ActivityStatus.COMPLETED || status == ActivityStatus.DISCARDED) return
-    if (activityWithLog.log?.postLoggedAtEpochMs != null) return
+    if (activityWithLog.activity.status != ActivityStatus.IN_PROGRESS) return
+    val log = activityWithLog.log ?: return
+    if (log.postLoggedAtEpochMs != null) return
     notificationHelper.cancelActiveTimerNotification(activityId)
     notificationHelper.showCompletionNotification(activityWithLog.activity)
   }
@@ -410,7 +405,7 @@ class ActivationRepository(
             alarmScheduler.scheduleCompletionAlarm(activity.id, timerEnd, nowMs)
             notificationHelper.showActiveTimerNotification(activity, timerEnd)
           } else {
-            val triggerAt = (activity.startedAtEpochMs ?: nowMs) + maxOf(activity.durationMinutes, 15) * 60_000L
+            val triggerAt = (activity.startedAtEpochMs ?: nowMs) + activity.durationMinutes * 60_000L
             if (triggerAt > nowMs) {
               alarmScheduler.scheduleCompletionAlarm(activity.id, triggerAt, nowMs)
             }

@@ -27,7 +27,7 @@ object DeepLinkContract {
   const val DEST_NEW_ACTIVITY = "new_activity"
 }
 
-class NotificationHelper(private val context: Context) {
+open class NotificationHelper(private val context: Context) {
 
   fun ensureChannels() {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
@@ -69,7 +69,7 @@ class NotificationHelper(private val context: Context) {
       true
     }
 
-  fun showStartNotification(activity: ScheduledActivityEntity) {
+  open fun showStartNotification(activity: ScheduledActivityEntity) {
     if (!hasNotificationPermission()) return
     ensureChannels()
 
@@ -117,7 +117,7 @@ class NotificationHelper(private val context: Context) {
     notifyIfPermitted(startNotificationId(activity.id), notification)
   }
 
-  fun showActiveTimerNotification(
+  open fun showActiveTimerNotification(
     activity: ScheduledActivityEntity,
     timerEndEpochMs: Long,
   ) {
@@ -209,7 +209,7 @@ class NotificationHelper(private val context: Context) {
     notifyIfPermitted(notificationId, notification)
   }
 
-  fun showCompletionNotification(activity: ScheduledActivityEntity) {
+  open fun showCompletionNotification(activity: ScheduledActivityEntity) {
     if (!hasNotificationPermission()) return
     ensureChannels()
 
@@ -247,12 +247,12 @@ class NotificationHelper(private val context: Context) {
     }
   }
 
-  fun cancelActiveTimerNotification(activityId: Long) {
+  open fun cancelActiveTimerNotification(activityId: Long) {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
     manager.cancel(activeTimerNotificationId(activityId))
   }
 
-  fun cancelNotificationsForActivity(activityId: Long) {
+  open fun cancelNotificationsForActivity(activityId: Long) {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
     manager.cancel(startNotificationId(activityId))
     manager.cancel(completionNotificationId(activityId))

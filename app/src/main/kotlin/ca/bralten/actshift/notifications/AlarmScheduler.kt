@@ -7,7 +7,7 @@ import android.content.Intent
 import android.os.Build
 import ca.bralten.actshift.data.local.entity.ScheduledActivityEntity
 
-class AlarmScheduler(private val context: Context) {
+open class AlarmScheduler(private val context: Context) {
   private val alarmManager: AlarmManager? =
     context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
 
@@ -18,7 +18,7 @@ class AlarmScheduler(private val context: Context) {
       true
     }
 
-  fun scheduleStartAlarm(activity: ScheduledActivityEntity, nowMs: Long = System.currentTimeMillis()) {
+  open fun scheduleStartAlarm(activity: ScheduledActivityEntity, nowMs: Long = System.currentTimeMillis()) {
     val am = alarmManager ?: return
     if (activity.scheduledStartEpochMs < nowMs - 60_000L) return
     val triggerAt = maxOf(activity.scheduledStartEpochMs, nowMs + 1_000L)
@@ -37,7 +37,7 @@ class AlarmScheduler(private val context: Context) {
     scheduleAlarmCompat(am, triggerAt, pendingIntent)
   }
 
-  fun scheduleCompletionAlarm(
+  open fun scheduleCompletionAlarm(
     activityId: Long,
     triggerAtEpochMs: Long,
     nowMs: Long = System.currentTimeMillis(),
@@ -59,7 +59,7 @@ class AlarmScheduler(private val context: Context) {
     scheduleAlarmCompat(am, triggerAt, pendingIntent)
   }
 
-  fun cancelAlarmsForActivity(activityId: Long) {
+  open fun cancelAlarmsForActivity(activityId: Long) {
     val am = alarmManager ?: return
     val startIntent =
       Intent(context, AlarmReceiver::class.java).apply {
