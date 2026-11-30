@@ -11,6 +11,7 @@ import ca.bralten.actshift.domain.ActivitySuggestionLibrary
 import ca.bralten.actshift.domain.QuickTimePreset
 import ca.bralten.actshift.domain.QuickTimePresets
 import ca.bralten.actshift.domain.model.ActivityCategory
+import ca.bralten.actshift.domain.model.ActivityStatus
 import ca.bralten.actshift.domain.model.RecurrenceType
 import ca.bralten.actshift.domain.model.ScheduleTimeGranularity
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,11 +107,33 @@ class ActivityEditorViewModel(
     if (activityId != null) {
       viewModelScope.launch {
         val existing = repository.getActivity(activityId) ?: return@launch
+        val zone = ZoneId.systemDefault()
         val zoned =
           ZonedDateTime.ofInstant(
             Instant.ofEpochMilli(existing.scheduledStartEpochMs),
-            ZoneId.systemDefault(),
+            zone,
           )
+        val resolvedStart =
+          if (existing.status == ActivityStatus.UNCOMPLETED) {
+            val now = ZonedDateTime.now(zone)
+            val today = now.toLocalDate()
+            if (zoned.toLocalDate().isBefore(today)) {
+              val todayAtOriginalTime =
+                ZonedDateTime.of(today, zoned.toLocalTime().withSecond(0).withNano(0), zone)
+              if (!todayAtOriginalTime.isBefore(now)) {
+                todayAtOriginalTime
+              } else {
+                val granularity =
+                  preferencesRepository?.getCurrent()?.scheduleTimeGranularity
+                    ?: _uiState.value.granularity
+                QuickTimePresets.nextSlotDateTime(now, granularity)
+              }
+            } else {
+              zoned
+            }
+          } else {
+            zoned
+          }
         val isPreset = existing.durationMinutes in listOf(5, 10, 15)
         _uiState.update {
           it.copy(
@@ -120,8 +143,8 @@ class ActivityEditorViewModel(
             isCustomDuration = !isPreset,
             customDurationText = existing.durationMinutes.toString(),
             category = existing.category,
-            scheduledDate = zoned.toLocalDate(),
-            scheduledTime = zoned.toLocalTime().withSecond(0).withNano(0),
+            scheduledDate = resolvedStart.toLocalDate(),
+            scheduledTime = resolvedStart.toLocalTime().withSecond(0).withNano(0),
           )
         }
       }

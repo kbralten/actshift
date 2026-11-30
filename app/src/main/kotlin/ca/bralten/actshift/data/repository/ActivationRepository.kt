@@ -153,7 +153,9 @@ class ActivationRepository(
     category: ActivityCategory,
     durationMinutes: Int,
     startEpochMs: Long,
+    nowMs: Long = System.currentTimeMillis(),
   ) {
+    val existing = scheduledActivityDao.getById(activityId) ?: return
     val cleanTitle = title.trim().ifEmpty { "Mindful Activity" }
     val safeDuration = durationMinutes.coerceIn(1, 240)
     scheduledActivityDao.updateDetails(
@@ -163,11 +165,27 @@ class ActivationRepository(
       scheduledStartEpochMs = startEpochMs,
       durationMinutes = safeDuration,
     )
+    val shouldRestoreToScheduled =
+      existing.status == ActivityStatus.UNCOMPLETED &&
+        !AbandonedActivityPolicy.isExpiredScheduled(
+          existing.toDomain().copy(
+            title = cleanTitle,
+            category = category,
+            scheduledStartEpochMs = startEpochMs,
+            durationMinutes = safeDuration,
+            status = ActivityStatus.SCHEDULED,
+          ),
+          nowMs,
+        )
+    if (shouldRestoreToScheduled) {
+      scheduledActivityDao.reschedule(activityId, startEpochMs)
+    }
     scheduledActivityDao.getById(activityId)?.let { updated ->
       calendarSyncEngine.updateActivityEvent(updated)
       alarmScheduler.cancelAlarmsForActivity(activityId)
       if (updated.status == ActivityStatus.SCHEDULED) {
-        alarmScheduler.scheduleStartAlarm(updated)
+        notificationHelper.cancelNotificationsForActivity(activityId)
+        alarmScheduler.scheduleStartAlarm(updated, nowMs)
       }
     }
     widgetUpdater.requestUpdate()
