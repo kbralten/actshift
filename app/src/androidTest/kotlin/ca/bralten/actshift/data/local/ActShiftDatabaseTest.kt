@@ -4,9 +4,14 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ca.bralten.actshift.data.local.entity.ActivationLogEntity
+import ca.bralten.actshift.data.local.entity.ChecklistDailyLogEntity
+import ca.bralten.actshift.data.local.entity.ChecklistItemEntity
 import ca.bralten.actshift.data.local.entity.ScheduledActivityEntity
 import ca.bralten.actshift.domain.model.ActivityCategory
 import ca.bralten.actshift.domain.model.ActivityStatus
+import ca.bralten.actshift.domain.model.ChecklistCadenceType
+import ca.bralten.actshift.domain.model.ChecklistLogStatus
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -109,5 +114,48 @@ class ActShiftDatabaseTest {
 
     activityDao.deleteById(oldId)
     assertNull(logDao.getByActivityId(oldId))
+  }
+
+  @Test
+  fun checklistItemsAndLogsSupportInsertIgnoreAndCascadeDelete() = runTest {
+    val itemDao = db.checklistItemDao()
+    val logDao = db.checklistDailyLogDao()
+    val day = LocalDate.of(2026, 12, 20)
+
+    val itemId =
+      itemDao.insert(
+        ChecklistItemEntity(
+          title = "Exercise",
+          note = "10 min walk",
+          cadenceType = ChecklistCadenceType.ELASTIC,
+          intervalMinDays = 2,
+          intervalMaxDays = 3,
+          createdLogicalDate = day,
+          nextAvailableDate = day,
+        ),
+      )
+
+    logDao.upsert(
+      ChecklistDailyLogEntity(
+        itemId = itemId,
+        logicalDate = day,
+        status = ChecklistLogStatus.DONE,
+        actedAtMillis = 123_456L,
+        previousNextAvailableDate = day,
+      ),
+    )
+
+    // insertIgnore must not overwrite an existing DONE row for the same (itemId, logicalDate)
+    logDao.insertIgnore(
+      ChecklistDailyLogEntity(
+        itemId = itemId,
+        logicalDate = day,
+        status = ChecklistLogStatus.IGNORED,
+      ),
+    )
+    assertEquals(ChecklistLogStatus.DONE, logDao.getByItemAndDate(itemId, day)?.status)
+
+    itemDao.deleteById(itemId)
+    assertNull(logDao.getByItemAndDate(itemId, day))
   }
 }

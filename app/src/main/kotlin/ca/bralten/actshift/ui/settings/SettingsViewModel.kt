@@ -7,6 +7,7 @@ import ca.bralten.actshift.data.calendar.CalendarSyncEngine
 import ca.bralten.actshift.data.prefs.UserPreferences
 import ca.bralten.actshift.data.prefs.UserPreferencesRepository
 import ca.bralten.actshift.data.repository.ActivationRepository
+import ca.bralten.actshift.data.repository.ChecklistRepository
 import ca.bralten.actshift.domain.model.ScheduleTimeGranularity
 import ca.bralten.actshift.domain.model.ThemeMode
 import ca.bralten.actshift.notifications.AlarmScheduler
@@ -32,6 +33,7 @@ class SettingsViewModel(
   private val calendarSyncEngine: CalendarSyncEngine,
   private val alarmScheduler: AlarmScheduler,
   private val notificationHelper: NotificationHelper,
+  private val checklistRepository: ChecklistRepository? = null,
 ) : ViewModel() {
 
   private val permissionTrigger = MutableStateFlow(0)
@@ -105,6 +107,46 @@ class SettingsViewModel(
     viewModelScope.launch { preferencesRepository.setScheduleTimeGranularity(granularity) }
   }
 
+  fun setDailyChecklistEnabled(enabled: Boolean) {
+    viewModelScope.launch {
+      if (checklistRepository != null) {
+        checklistRepository.setDailyChecklistEnabled(enabled)
+      } else {
+        preferencesRepository.setDailyChecklistEnabled(enabled)
+      }
+    }
+  }
+
+  fun setChecklistRolloverHour(hour: Int) {
+    viewModelScope.launch {
+      if (checklistRepository != null) {
+        checklistRepository.setRolloverHour(hour)
+      } else {
+        preferencesRepository.setChecklistRolloverHour(hour)
+      }
+    }
+  }
+
+  fun setChecklistReviewEnabled(enabled: Boolean) {
+    viewModelScope.launch {
+      if (checklistRepository != null) {
+        checklistRepository.setReviewEnabled(enabled)
+      } else {
+        preferencesRepository.setChecklistReviewEnabled(enabled)
+      }
+    }
+  }
+
+  fun setChecklistReviewTimeMinutes(minutesSinceMidnight: Int) {
+    viewModelScope.launch {
+      if (checklistRepository != null) {
+        checklistRepository.setReviewTimeMinutes(minutesSinceMidnight)
+      } else {
+        preferencesRepository.setChecklistReviewTimeMinutes(minutesSinceMidnight)
+      }
+    }
+  }
+
   fun clearSyncMessage() {
     syncMessage.value = null
   }
@@ -116,6 +158,7 @@ class SettingsViewModel(
       calendarSyncEngine: CalendarSyncEngine,
       alarmScheduler: AlarmScheduler,
       notificationHelper: NotificationHelper,
+      checklistRepository: ChecklistRepository? = null,
     ): ViewModelProvider.Factory =
       object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -126,6 +169,7 @@ class SettingsViewModel(
             calendarSyncEngine,
             alarmScheduler,
             notificationHelper,
+            checklistRepository,
           ) as T
       }
   }

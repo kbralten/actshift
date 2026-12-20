@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -66,6 +67,7 @@ fun QuickIdeasScreen(
   viewModel: QuickIdeasViewModel,
   onStartPreCheckIn: (Long) -> Unit,
   onScheduleSuggestion: (ActivitySuggestion) -> Unit,
+  onOpenSettings: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -145,6 +147,9 @@ fun QuickIdeasScreen(
           containerColor = MaterialTheme.colorScheme.background,
         ),
         actions = {
+          IconButton(onClick = onOpenSettings) {
+            Icon(Icons.Default.Settings, contentDescription = "Settings")
+          }
           Box {
             IconButton(onClick = { menuExpanded = true }) {
               Icon(Icons.Default.MoreVert, contentDescription = "More options")

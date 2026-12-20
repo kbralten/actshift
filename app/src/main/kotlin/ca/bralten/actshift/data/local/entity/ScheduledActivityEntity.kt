@@ -29,6 +29,7 @@ data class ScheduledActivityEntity(
   val timerEndEpochMs: Long? = null,
   val completedAtEpochMs: Long? = null,
   val snoozeCount: Int = 0,
+  val linkedChecklistItemId: Long? = null,
 ) {
   fun toDomain(): ScheduledActivity =
     ScheduledActivity(
@@ -45,5 +46,6 @@ data class ScheduledActivityEntity(
       timerEndEpochMs = timerEndEpochMs,
       completedAtEpochMs = completedAtEpochMs,
       snoozeCount = snoozeCount,
+      linkedChecklistItemId = linkedChecklistItemId,
     )
 }

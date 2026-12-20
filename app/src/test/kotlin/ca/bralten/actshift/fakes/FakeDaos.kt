@@ -2,13 +2,18 @@ package ca.bralten.actshift.fakes
 
 import ca.bralten.actshift.data.local.dao.ActivationLogDao
 import ca.bralten.actshift.data.local.dao.ActivityTemplateDao
+import ca.bralten.actshift.data.local.dao.ChecklistDailyLogDao
+import ca.bralten.actshift.data.local.dao.ChecklistItemDao
 import ca.bralten.actshift.data.local.dao.QuickIdeaDao
 import ca.bralten.actshift.data.local.dao.ScheduledActivityDao
 import ca.bralten.actshift.data.local.entity.ActivationLogEntity
 import ca.bralten.actshift.data.local.entity.ActivityTemplateEntity
 import ca.bralten.actshift.data.local.entity.ActivityWithLogEntity
+import ca.bralten.actshift.data.local.entity.ChecklistDailyLogEntity
+import ca.bralten.actshift.data.local.entity.ChecklistItemEntity
 import ca.bralten.actshift.data.local.entity.QuickIdeaEntity
 import ca.bralten.actshift.data.local.entity.ScheduledActivityEntity
+import java.time.LocalDate
 import ca.bralten.actshift.domain.EnergyLevel
 import ca.bralten.actshift.domain.model.ActivityCategory
 import ca.bralten.actshift.domain.model.ActivityStatus
@@ -324,5 +329,125 @@ class FakeQuickIdeaDao : QuickIdeaDao {
 
   override suspend fun deleteById(id: Long) {
     items.value = items.value.filterNot { it.id == id }
+  }
+}
+
+class FakeChecklistItemDao : ChecklistItemDao {
+  val items = MutableStateFlow<List<ChecklistItemEntity>>(emptyList())
+  private var nextId = 1L
+
+  override fun observeAll(): Flow<List<ChecklistItemEntity>> =
+    items.map { list -> list.sortedWith(compareByDescending<ChecklistItemEntity> { it.isActive }.thenBy { it.sortOrder }.thenBy { it.id }) }
+
+  override fun observeActive(): Flow<List<ChecklistItemEntity>> =
+    items.map { list -> list.filter { it.isActive }.sortedWith(compareBy<ChecklistItemEntity> { it.sortOrder }.thenBy { it.id }) }
+
+  override suspend fun getAllActive(): List<ChecklistItemEntity> =
+    items.value.filter { it.isActive }.sortedWith(compareBy<ChecklistItemEntity> { it.sortOrder }.thenBy { it.id })
+
+  override suspend fun getAll(): List<ChecklistItemEntity> =
+    items.value.sortedWith(compareByDescending<ChecklistItemEntity> { it.isActive }.thenBy { it.sortOrder }.thenBy { it.id })
+
+  override suspend fun getById(id: Long): ChecklistItemEntity? =
+    items.value.firstOrNull { it.id == id }
+
+  override suspend fun getMaxSortOrder(): Int? =
+    items.value.filter { it.isActive }.maxOfOrNull { it.sortOrder }
+
+  override suspend fun insert(item: ChecklistItemEntity): Long {
+    val id = if (item.id == 0L) nextId++ else item.id
+    val saved = item.copy(id = id)
+    items.value = items.value.filterNot { it.id == id } + saved
+    return id
+  }
+
+  override suspend fun update(item: ChecklistItemEntity) {
+    items.value = items.value.map { if (it.id == item.id) item else it }
+  }
+
+  override suspend fun deleteById(id: Long) {
+    items.value = items.value.filterNot { it.id == id }
+  }
+
+  override suspend fun updateAvailability(
+    id: Long,
+    nextAvailableDate: LocalDate,
+    deferredUntilDate: LocalDate?,
+  ) {
+    items.value =
+      items.value.map {
+        if (it.id == id) {
+          it.copy(nextAvailableDate = nextAvailableDate, deferredUntilDate = deferredUntilDate)
+        } else {
+          it
+        }
+      }
+  }
+
+  override suspend fun updateSortOrder(id: Long, sortOrder: Int) {
+    items.value = items.value.map { if (it.id == id) it.copy(sortOrder = sortOrder) else it }
+  }
+
+  override suspend fun setActive(id: Long, isActive: Boolean) {
+    items.value = items.value.map { if (it.id == id) it.copy(isActive = isActive) else it }
+  }
+}
+
+class FakeChecklistDailyLogDao : ChecklistDailyLogDao {
+  val logs = MutableStateFlow<List<ChecklistDailyLogEntity>>(emptyList())
+  private var nextId = 1L
+
+  override fun observeByLogicalDate(logicalDate: LocalDate): Flow<List<ChecklistDailyLogEntity>> =
+    logs.map { list -> list.filter { it.logicalDate == logicalDate }.sortedBy { it.id } }
+
+  override fun observeRange(
+    startDate: LocalDate,
+    endDate: LocalDate,
+  ): Flow<List<ChecklistDailyLogEntity>> =
+    logs.map { list ->
+      list.filter { !it.logicalDate.isBefore(startDate) && !it.logicalDate.isAfter(endDate) }
+        .sortedWith(compareBy<ChecklistDailyLogEntity> { it.logicalDate }.thenBy { it.itemId })
+    }
+
+  override fun observeAll(): Flow<List<ChecklistDailyLogEntity>> =
+    logs.map { list -> list.sortedWith(compareBy<ChecklistDailyLogEntity> { it.logicalDate }.thenBy { it.itemId }) }
+
+  override suspend fun getByItemAndDate(
+    itemId: Long,
+    logicalDate: LocalDate,
+  ): ChecklistDailyLogEntity? =
+    logs.value.firstOrNull { it.itemId == itemId && it.logicalDate == logicalDate }
+
+  override suspend fun getLogsInRange(
+    startDate: LocalDate,
+    endDate: LocalDate,
+  ): List<ChecklistDailyLogEntity> =
+    logs.value.filter { !it.logicalDate.isBefore(startDate) && !it.logicalDate.isAfter(endDate) }
+      .sortedWith(compareBy<ChecklistDailyLogEntity> { it.logicalDate }.thenBy { it.itemId })
+
+  override suspend fun getAllLogs(): List<ChecklistDailyLogEntity> =
+    logs.value.sortedWith(compareBy<ChecklistDailyLogEntity> { it.logicalDate }.thenBy { it.itemId })
+
+  override suspend fun insertIgnore(log: ChecklistDailyLogEntity): Long {
+    val existing = getByItemAndDate(log.itemId, log.logicalDate)
+    if (existing != null) return -1L
+    val id = if (log.id == 0L) nextId++ else log.id
+    logs.value = logs.value + log.copy(id = id)
+    return id
+  }
+
+  override suspend fun upsert(log: ChecklistDailyLogEntity): Long {
+    val existing = getByItemAndDate(log.itemId, log.logicalDate)
+    val id = existing?.id ?: if (log.id == 0L) nextId++ else log.id
+    val saved = log.copy(id = id)
+    logs.value = logs.value.filterNot { it.itemId == log.itemId && it.logicalDate == log.logicalDate } + saved
+    return id
+  }
+
+  override suspend fun deleteByItemAndDate(
+    itemId: Long,
+    logicalDate: LocalDate,
+  ) {
+    logs.value = logs.value.filterNot { it.itemId == itemId && it.logicalDate == logicalDate }
   }
 }

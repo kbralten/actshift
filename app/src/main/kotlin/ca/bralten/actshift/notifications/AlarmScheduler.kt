@@ -84,6 +84,76 @@ open class AlarmScheduler(private val context: Context) {
     )?.let { am.cancel(it) }
   }
 
+  open fun scheduleChecklistReviewSweep(
+    triggerAtEpochMs: Long,
+    nowMs: Long = System.currentTimeMillis(),
+  ) {
+    val am = alarmManager ?: return
+    val triggerAt = maxOf(triggerAtEpochMs, nowMs + 5_000L)
+    val intent =
+      Intent(context, AlarmReceiver::class.java).apply {
+        action = AlarmReceiver.ACTION_CHECKLIST_REVIEW_SWEEP
+      }
+    val pendingIntent =
+      PendingIntent.getBroadcast(
+        context,
+        CHECKLIST_REVIEW_REQUEST_CODE,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+    scheduleAlarmCompat(am, triggerAt, pendingIntent)
+  }
+
+  open fun cancelChecklistReviewSweep() {
+    val am = alarmManager ?: return
+    val intent =
+      Intent(context, AlarmReceiver::class.java).apply {
+        action = AlarmReceiver.ACTION_CHECKLIST_REVIEW_SWEEP
+      }
+    PendingIntent.getBroadcast(
+      context,
+      CHECKLIST_REVIEW_REQUEST_CODE,
+      intent,
+      PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+    )?.let { am.cancel(it) }
+  }
+
+  open fun scheduleChecklistItemNudge(
+    itemId: Long,
+    triggerAtEpochMs: Long,
+    nowMs: Long = System.currentTimeMillis(),
+  ) {
+    val am = alarmManager ?: return
+    val triggerAt = maxOf(triggerAtEpochMs, nowMs + 5_000L)
+    val intent =
+      Intent(context, AlarmReceiver::class.java).apply {
+        action = AlarmReceiver.ACTION_CHECKLIST_NUDGE
+        putExtra(AlarmReceiver.EXTRA_CHECKLIST_ITEM_ID, itemId)
+      }
+    val pendingIntent =
+      PendingIntent.getBroadcast(
+        context,
+        checklistNudgeRequestCode(itemId),
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+    scheduleAlarmCompat(am, triggerAt, pendingIntent)
+  }
+
+  open fun cancelChecklistItemNudge(itemId: Long) {
+    val am = alarmManager ?: return
+    val intent =
+      Intent(context, AlarmReceiver::class.java).apply {
+        action = AlarmReceiver.ACTION_CHECKLIST_NUDGE
+      }
+    PendingIntent.getBroadcast(
+      context,
+      checklistNudgeRequestCode(itemId),
+      intent,
+      PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+    )?.let { am.cancel(it) }
+  }
+
   private fun scheduleAlarmCompat(
     am: AlarmManager,
     triggerAtEpochMs: Long,
@@ -101,4 +171,12 @@ open class AlarmScheduler(private val context: Context) {
 
   private fun completionRequestCode(activityId: Long): Int =
     (activityId * 2L + 1L).toInt()
+
+  private fun checklistNudgeRequestCode(itemId: Long): Int =
+    CHECKLIST_NUDGE_REQUEST_BASE + itemId.toInt()
+
+  companion object {
+    const val CHECKLIST_REVIEW_REQUEST_CODE = 900_001
+    private const val CHECKLIST_NUDGE_REQUEST_BASE = 910_000
+  }
 }

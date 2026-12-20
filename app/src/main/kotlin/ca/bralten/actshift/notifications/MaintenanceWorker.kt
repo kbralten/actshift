@@ -17,6 +17,7 @@ class MaintenanceWorker(
   override suspend fun doWork(): Result {
     val app = applicationContext as? ActShiftApplication ?: return Result.failure()
     app.container.activationRepository.runMaintenanceSweep()
+    app.container.checklistRepository.runMaintenanceSweep()
     return Result.success()
   }
 

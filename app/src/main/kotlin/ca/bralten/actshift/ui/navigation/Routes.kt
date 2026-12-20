@@ -6,7 +6,15 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object TodayRoute
 
+@Serializable data object ChecklistRoute
+
+@Serializable data object ChecklistManageRoute
+
+@Serializable data object ChecklistHistoryRoute
+
 @Serializable data object QuickIdeasRoute
+
+@Serializable data object LogRoute
 
 @Serializable data object InsightsRoute
 
@@ -19,6 +27,7 @@ import kotlinx.serialization.Serializable
   val prefillTitle: String? = null,
   val prefillDurationMinutes: Int? = null,
   val prefillCategoryName: String? = null,
+  val linkedChecklistItemId: Long? = null,
 )
 
 @Serializable data class PreCheckInRoute(val activityId: Long)

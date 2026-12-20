@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
             ActShiftNavHost(
               container = appContainer,
               onboardingCompleted = resolvedPrefs.onboardingCompleted,
+              dailyChecklistEnabled = resolvedPrefs.dailyChecklistEnabled,
               pendingDeepLink = pendingDeepLink,
               onDeepLinkConsumed = { pendingDeepLink = null },
             )

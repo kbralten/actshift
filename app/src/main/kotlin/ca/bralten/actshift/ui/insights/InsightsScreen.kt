@@ -106,55 +106,73 @@ fun InsightsScreen(
       )
     },
   ) { innerPadding ->
-    LazyColumn(
+    InsightsContent(
+      viewModel = viewModel,
+      onOpenSettings = onOpenSettings,
+      onRequestExport = { showExportSheet = true },
       modifier = Modifier
         .fillMaxSize()
         .padding(innerPadding),
-      contentPadding = PaddingValues(16.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
+    )
+  }
+}
+
+@Composable
+fun InsightsContent(
+  viewModel: InsightsViewModel,
+  onOpenSettings: () -> Unit,
+  onRequestExport: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val summary = uiState.summary
+
+  LazyColumn(
+    modifier = modifier,
+    contentPadding = PaddingValues(16.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp),
+  ) {
+    item {
+      SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        InsightsTimeRange.entries.forEachIndexed { index, range ->
+          SegmentedButton(
+            selected = uiState.selectedRange == range,
+            onClick = { viewModel.selectRange(range) },
+            shape = SegmentedButtonDefaults.itemShape(index, InsightsTimeRange.entries.size),
+            label = { Text(range.label) },
+          )
+        }
+      }
+    }
+
+    if (summary.totalCompletedCount == 0) {
       item {
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-          InsightsTimeRange.entries.forEachIndexed { index, range ->
-            SegmentedButton(
-              selected = uiState.selectedRange == range,
-              onClick = { viewModel.selectRange(range) },
-              shape = SegmentedButtonDefaults.itemShape(index, InsightsTimeRange.entries.size),
-              label = { Text(range.label) },
-            )
-          }
+        EmptyInsightsCard(
+          hasLogsOverall = uiState.allCompletedLogs.isNotEmpty(),
+          rangeLabel = uiState.selectedRange.label,
+          onShowAllTime = { viewModel.selectRange(InsightsTimeRange.ALL_TIME) },
+        )
+      }
+    } else {
+      item {
+        MoodShiftAveragesCard(
+          summary = summary,
+          onOpenSettings = onOpenSettings,
+        )
+      }
+
+      item {
+        FunAchievementBalanceCard(balance = summary.balance)
+      }
+
+      if (summary.topMoodLifters.isNotEmpty()) {
+        item {
+          TopMoodLiftersCard(lifters = summary.topMoodLifters)
         }
       }
 
-      if (summary.totalCompletedCount == 0) {
-        item {
-          EmptyInsightsCard(
-            hasLogsOverall = uiState.allCompletedLogs.isNotEmpty(),
-            rangeLabel = uiState.selectedRange.label,
-            onShowAllTime = { viewModel.selectRange(InsightsTimeRange.ALL_TIME) },
-          )
-        }
-      } else {
-        item {
-          MoodShiftAveragesCard(
-            summary = summary,
-            onOpenSettings = onOpenSettings,
-          )
-        }
-
-        item {
-          FunAchievementBalanceCard(balance = summary.balance)
-        }
-
-        if (summary.topMoodLifters.isNotEmpty()) {
-          item {
-            TopMoodLiftersCard(lifters = summary.topMoodLifters)
-          }
-        }
-
-        item {
-          TherapistExportCard(onExportClick = { showExportSheet = true })
-        }
+      item {
+        TherapistExportCard(onExportClick = onRequestExport)
       }
     }
   }

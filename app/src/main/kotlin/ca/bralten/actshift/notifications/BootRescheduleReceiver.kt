@@ -28,6 +28,7 @@ class BootRescheduleReceiver : BroadcastReceiver() {
     CoroutineScope(Dispatchers.IO).launch {
       try {
         app.container.activationRepository.rescheduleAllAlarms()
+        app.container.checklistRepository.rescheduleAllAlarms()
         NextActivationWidgetProvider.requestUpdate(context)
       } finally {
         pendingResult.finish()

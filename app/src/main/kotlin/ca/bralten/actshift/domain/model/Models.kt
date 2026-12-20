@@ -167,6 +167,7 @@ data class ScheduledActivity(
   val timerEndEpochMs: Long?,
   val completedAtEpochMs: Long?,
   val snoozeCount: Int,
+  val linkedChecklistItemId: Long? = null,
 ) {
   val scheduledEndEpochMs: Long
     get() = scheduledStartEpochMs + durationMinutes * 60_000L

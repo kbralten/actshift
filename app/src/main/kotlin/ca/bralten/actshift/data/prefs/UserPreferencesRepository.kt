@@ -5,9 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import ca.bralten.actshift.domain.ChecklistScheduler
 import ca.bralten.actshift.domain.model.ScheduleTimeGranularity
 import ca.bralten.actshift.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +27,11 @@ data class UserPreferences(
   val countBothInFunAndAchievement: Boolean = true,
   val scheduleTimeGranularity: ScheduleTimeGranularity = ScheduleTimeGranularity.HOUR,
   val starterIdeasSeeded: Boolean = false,
+  val dailyChecklistEnabled: Boolean = false,
+  val checklistRolloverHour: Int = ChecklistScheduler.DEFAULT_ROLLOVER_HOUR,
+  val checklistReviewEnabled: Boolean = true,
+  val checklistReviewTimeMinutes: Int = ChecklistScheduler.DEFAULT_REVIEW_TIME_MINUTES,
+  val checklistLastRolloverDate: String? = null,
 )
 
 class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
@@ -39,6 +46,11 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     val COUNT_BOTH_IN_FUN_AND_ACHIEVEMENT = booleanPreferencesKey("count_both_in_fun_and_achievement")
     val SCHEDULE_TIME_GRANULARITY = stringPreferencesKey("schedule_time_granularity")
     val STARTER_IDEAS_SEEDED = booleanPreferencesKey("starter_ideas_seeded")
+    val DAILY_CHECKLIST_ENABLED = booleanPreferencesKey("daily_checklist_enabled")
+    val CHECKLIST_ROLLOVER_HOUR = intPreferencesKey("checklist_rollover_hour")
+    val CHECKLIST_REVIEW_ENABLED = booleanPreferencesKey("checklist_review_enabled")
+    val CHECKLIST_REVIEW_TIME_MINUTES = intPreferencesKey("checklist_review_time_minutes")
+    val CHECKLIST_LAST_ROLLOVER_DATE = stringPreferencesKey("checklist_last_rollover_date")
   }
 
   val preferences: Flow<UserPreferences> =
@@ -56,6 +68,13 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
           ScheduleTimeGranularity.entries.firstOrNull { it.name == raw }
         } ?: ScheduleTimeGranularity.HOUR,
         starterIdeasSeeded = prefs[Keys.STARTER_IDEAS_SEEDED] ?: false,
+        dailyChecklistEnabled = prefs[Keys.DAILY_CHECKLIST_ENABLED] ?: false,
+        checklistRolloverHour = (prefs[Keys.CHECKLIST_ROLLOVER_HOUR] ?: ChecklistScheduler.DEFAULT_ROLLOVER_HOUR)
+          .coerceIn(ChecklistScheduler.MIN_ROLLOVER_HOUR, ChecklistScheduler.MAX_ROLLOVER_HOUR),
+        checklistReviewEnabled = prefs[Keys.CHECKLIST_REVIEW_ENABLED] ?: true,
+        checklistReviewTimeMinutes = (prefs[Keys.CHECKLIST_REVIEW_TIME_MINUTES] ?: ChecklistScheduler.DEFAULT_REVIEW_TIME_MINUTES)
+          .coerceIn(0, 1439),
+        checklistLastRolloverDate = prefs[Keys.CHECKLIST_LAST_ROLLOVER_DATE],
       )
     }
 
@@ -98,5 +117,33 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
 
   suspend fun setStarterIdeasSeeded(seeded: Boolean) {
     dataStore.edit { it[Keys.STARTER_IDEAS_SEEDED] = seeded }
+  }
+
+  suspend fun setDailyChecklistEnabled(enabled: Boolean) {
+    dataStore.edit { it[Keys.DAILY_CHECKLIST_ENABLED] = enabled }
+  }
+
+  suspend fun setChecklistRolloverHour(hour: Int) {
+    val safe = hour.coerceIn(ChecklistScheduler.MIN_ROLLOVER_HOUR, ChecklistScheduler.MAX_ROLLOVER_HOUR)
+    dataStore.edit { it[Keys.CHECKLIST_ROLLOVER_HOUR] = safe }
+  }
+
+  suspend fun setChecklistReviewEnabled(enabled: Boolean) {
+    dataStore.edit { it[Keys.CHECKLIST_REVIEW_ENABLED] = enabled }
+  }
+
+  suspend fun setChecklistReviewTimeMinutes(minutesSinceMidnight: Int) {
+    val safe = minutesSinceMidnight.coerceIn(0, 1439)
+    dataStore.edit { it[Keys.CHECKLIST_REVIEW_TIME_MINUTES] = safe }
+  }
+
+  suspend fun setChecklistLastRolloverDate(isoDate: String?) {
+    dataStore.edit { prefs ->
+      if (isoDate != null) {
+        prefs[Keys.CHECKLIST_LAST_ROLLOVER_DATE] = isoDate
+      } else {
+        prefs.remove(Keys.CHECKLIST_LAST_ROLLOVER_DATE)
+      }
+    }
   }
 }

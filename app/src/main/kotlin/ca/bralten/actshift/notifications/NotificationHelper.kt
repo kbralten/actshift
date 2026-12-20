@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import ca.bralten.actshift.MainActivity
 import ca.bralten.actshift.R
 import ca.bralten.actshift.data.local.entity.ScheduledActivityEntity
+import ca.bralten.actshift.domain.model.ChecklistItem
 import ca.bralten.actshift.ui.components.TimeFormatters
 
 object DeepLinkContract {
@@ -25,6 +26,7 @@ object DeepLinkContract {
   const val DEST_ACTIVE_TIMER = "active_timer"
   const val DEST_QUICK_PICK = "quick_pick"
   const val DEST_NEW_ACTIVITY = "new_activity"
+  const val DEST_CHECKLIST = "checklist"
 }
 
 open class NotificationHelper(private val context: Context) {
@@ -56,9 +58,27 @@ open class NotificationHelper(private val context: Context) {
         description = "Ongoing countdown timer while an activity is in progress"
         setShowBadge(false)
       }
+    val checklistReviewChannel =
+      NotificationChannel(
+        CHANNEL_CHECKLIST_REVIEW,
+        "Daily Checklist Review",
+        NotificationManager.IMPORTANCE_DEFAULT,
+      ).apply {
+        description = "Single evening reminder when checklist tasks are still open"
+      }
+    val checklistNudgesChannel =
+      NotificationChannel(
+        CHANNEL_CHECKLIST_NUDGES,
+        "Daily Checklist Nudges",
+        NotificationManager.IMPORTANCE_DEFAULT,
+      ).apply {
+        description = "Optional daytime nudges for individual checklist tasks"
+      }
     manager.createNotificationChannel(startChannel)
     manager.createNotificationChannel(completionChannel)
     manager.createNotificationChannel(activeTimerChannel)
+    manager.createNotificationChannel(checklistReviewChannel)
+    manager.createNotificationChannel(checklistNudgesChannel)
   }
 
   fun hasNotificationPermission(): Boolean =
@@ -232,6 +252,90 @@ open class NotificationHelper(private val context: Context) {
     notifyIfPermitted(completionNotificationId(activity.id), notification)
   }
 
+  open fun showChecklistReviewNotification(openCount: Int) {
+    if (openCount <= 0 || !hasNotificationPermission()) return
+    ensureChannels()
+
+    val taskWord = if (openCount == 1) "task" else "tasks"
+    val notification =
+      NotificationCompat.Builder(context, CHANNEL_CHECKLIST_REVIEW)
+        .setSmallIcon(R.drawable.ic_stat_actshift)
+        .setContentTitle("$openCount checklist $taskWord left to review today.")
+        .setContentText("Tap to mark Done, Defer, or Skip.")
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .setAutoCancel(true)
+        .setContentIntent(
+          createMainActivityIntent(
+            destination = DeepLinkContract.DEST_CHECKLIST,
+            activityId = -1L,
+            requestCode = CHECKLIST_REVIEW_NOTIFICATION_ID,
+          ),
+        )
+        .build()
+
+    notifyIfPermitted(CHECKLIST_REVIEW_NOTIFICATION_ID, notification)
+  }
+
+  open fun cancelChecklistReviewNotification() {
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+    manager.cancel(CHECKLIST_REVIEW_NOTIFICATION_ID)
+  }
+
+  open fun showChecklistNudgeNotification(item: ChecklistItem) {
+    if (!hasNotificationPermission()) return
+    ensureChannels()
+
+    val notificationId = checklistNudgeNotificationId(item.id)
+    val contentIntent =
+      createMainActivityIntent(
+        destination = DeepLinkContract.DEST_CHECKLIST,
+        activityId = -1L,
+        requestCode = notificationId,
+      )
+
+    val doneIntent =
+      PendingIntent.getBroadcast(
+        context,
+        CHECKLIST_DONE_ACTION_BASE + item.id.toInt(),
+        Intent(context, AlarmReceiver::class.java).apply {
+          action = AlarmReceiver.ACTION_CHECKLIST_DONE
+          putExtra(AlarmReceiver.EXTRA_CHECKLIST_ITEM_ID, item.id)
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+
+    val deferIntent =
+      PendingIntent.getBroadcast(
+        context,
+        CHECKLIST_DEFER_ACTION_BASE + item.id.toInt(),
+        Intent(context, AlarmReceiver::class.java).apply {
+          action = AlarmReceiver.ACTION_CHECKLIST_DEFER
+          putExtra(AlarmReceiver.EXTRA_CHECKLIST_ITEM_ID, item.id)
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+
+    val bodyText = item.note?.takeIf { it.isNotBlank() } ?: "Gentle nudge — open when you're ready."
+    val notification =
+      NotificationCompat.Builder(context, CHANNEL_CHECKLIST_NUDGES)
+        .setSmallIcon(R.drawable.ic_stat_actshift)
+        .setContentTitle(item.title)
+        .setContentText(bodyText)
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .setAutoCancel(true)
+        .setContentIntent(contentIntent)
+        .addAction(0, "Done", doneIntent)
+        .addAction(0, "Defer", deferIntent)
+        .build()
+
+    notifyIfPermitted(notificationId, notification)
+  }
+
+  open fun cancelChecklistNudgeNotification(itemId: Long) {
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+    manager.cancel(checklistNudgeNotificationId(itemId))
+  }
+
   private fun notifyIfPermitted(notificationId: Int, notification: Notification) {
     if (
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -287,9 +391,18 @@ open class NotificationHelper(private val context: Context) {
   private fun activeTimerNotificationId(activityId: Long): Int =
     (activityId * 3L).toInt() + 1002
 
+  private fun checklistNudgeNotificationId(itemId: Long): Int =
+    CHECKLIST_NUDGE_NOTIFICATION_BASE + itemId.toInt()
+
   companion object {
     const val CHANNEL_START_REMINDERS = "actshift_start_reminders"
     const val CHANNEL_COMPLETION_REMINDERS = "actshift_completion_reminders"
     const val CHANNEL_ACTIVE_TIMER = "actshift_active_timer"
+    const val CHANNEL_CHECKLIST_REVIEW = "actshift_checklist_review"
+    const val CHANNEL_CHECKLIST_NUDGES = "actshift_checklist_nudges"
+    const val CHECKLIST_REVIEW_NOTIFICATION_ID = 900_001
+    private const val CHECKLIST_NUDGE_NOTIFICATION_BASE = 910_000
+    private const val CHECKLIST_DONE_ACTION_BASE = 920_000
+    private const val CHECKLIST_DEFER_ACTION_BASE = 930_000
   }
 }

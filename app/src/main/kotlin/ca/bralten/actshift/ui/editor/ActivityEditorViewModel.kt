@@ -60,6 +60,7 @@ class ActivityEditorViewModel(
   prefillTitle: String? = null,
   prefillDurationMinutes: Int? = null,
   prefillCategory: ActivityCategory? = null,
+  private val linkedChecklistItemId: Long? = null,
   preferencesRepository: UserPreferencesRepository? = null,
   quickIdeaRepository: QuickIdeaRepository? = null,
 ) : ViewModel() {
@@ -240,6 +241,7 @@ class ActivityEditorViewModel(
           startEpochMs = startMs,
           recurrenceType = snapshot.recurrenceType,
           weeklyDays = snapshot.weeklyDays,
+          linkedChecklistItemId = linkedChecklistItemId,
         )
       } else {
         repository.updateActivity(
@@ -262,6 +264,7 @@ class ActivityEditorViewModel(
       prefillTitle: String? = null,
       prefillDurationMinutes: Int? = null,
       prefillCategory: ActivityCategory? = null,
+      linkedChecklistItemId: Long? = null,
       preferencesRepository: UserPreferencesRepository? = null,
       quickIdeaRepository: QuickIdeaRepository? = null,
     ): ViewModelProvider.Factory =
@@ -274,6 +277,7 @@ class ActivityEditorViewModel(
             prefillTitle = prefillTitle,
             prefillDurationMinutes = prefillDurationMinutes,
             prefillCategory = prefillCategory,
+            linkedChecklistItemId = linkedChecklistItemId,
             preferencesRepository = preferencesRepository,
             quickIdeaRepository = quickIdeaRepository,
           ) as T

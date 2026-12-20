@@ -3,10 +3,9 @@ package ca.bralten.actshift.ui.navigation
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -29,7 +28,15 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import ca.bralten.actshift.di.AppContainer
 import ca.bralten.actshift.domain.model.ActivityCategory
+import ca.bralten.actshift.domain.model.ChecklistItem
 import ca.bralten.actshift.notifications.DeepLinkContract
+import ca.bralten.actshift.ui.checklist.ChecklistHistoryScreen
+import ca.bralten.actshift.ui.checklist.ChecklistHistoryViewModel
+import ca.bralten.actshift.ui.checklist.ChecklistManageScreen
+import ca.bralten.actshift.ui.checklist.ChecklistManageViewModel
+import ca.bralten.actshift.ui.checklist.ChecklistScreen
+import ca.bralten.actshift.ui.checklist.ChecklistViewModel
+import ca.bralten.actshift.ui.checklist.PromoteToBaSheet
 import ca.bralten.actshift.ui.checkin.ActiveTimerScreen
 import ca.bralten.actshift.ui.checkin.ActiveTimerViewModel
 import ca.bralten.actshift.ui.checkin.PostCheckInScreen
@@ -46,6 +53,7 @@ import ca.bralten.actshift.ui.ideas.QuickIdeasScreen
 import ca.bralten.actshift.ui.ideas.QuickIdeasViewModel
 import ca.bralten.actshift.ui.insights.InsightsScreen
 import ca.bralten.actshift.ui.insights.InsightsViewModel
+import ca.bralten.actshift.ui.log.LogScreen
 import ca.bralten.actshift.ui.onboarding.OnboardingScreen
 import ca.bralten.actshift.ui.onboarding.OnboardingViewModel
 import ca.bralten.actshift.ui.settings.SettingsScreen
@@ -62,6 +70,7 @@ data class DeepLinkTarget(
 fun ActShiftNavHost(
   container: AppContainer,
   onboardingCompleted: Boolean,
+  dailyChecklistEnabled: Boolean = false,
   pendingDeepLink: DeepLinkTarget?,
   onDeepLinkConsumed: () -> Unit,
 ) {
@@ -72,12 +81,25 @@ fun ActShiftNavHost(
 
   val showBottomBar =
     currentDestination?.hasRoute<TodayRoute>() == true ||
+      currentDestination?.hasRoute<ChecklistRoute>() == true ||
       currentDestination?.hasRoute<QuickIdeasRoute>() == true ||
-      currentDestination?.hasRoute<InsightsRoute>() == true ||
-      currentDestination?.hasRoute<HistoryRoute>() == true ||
-      currentDestination?.hasRoute<SettingsRoute>() == true
+      currentDestination?.hasRoute<LogRoute>() == true
 
-  LaunchedEffect(pendingDeepLink, onboardingCompleted) {
+  val navigateTopLevel: (Any) -> Unit = { route ->
+    navController.navigate(route) {
+      popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+      launchSingleTop = true
+      restoreState = true
+    }
+  }
+
+  LaunchedEffect(dailyChecklistEnabled, currentDestination) {
+    if (!dailyChecklistEnabled && currentDestination?.hasRoute<ChecklistRoute>() == true) {
+      navigateTopLevel(TodayRoute)
+    }
+  }
+
+  LaunchedEffect(pendingDeepLink, onboardingCompleted, dailyChecklistEnabled) {
     val target = pendingDeepLink ?: return@LaunchedEffect
     if (!onboardingCompleted) return@LaunchedEffect
     when (target.destination) {
@@ -85,13 +107,16 @@ fun ActShiftNavHost(
       DeepLinkContract.DEST_POST_CHECKIN -> navController.navigate(PostCheckInRoute(target.activityId))
       DeepLinkContract.DEST_ACTIVE_TIMER -> navController.navigate(ActiveTimerRoute(target.activityId))
       DeepLinkContract.DEST_NEW_ACTIVITY -> navController.navigate(ActivityEditorRoute())
+      DeepLinkContract.DEST_CHECKLIST -> {
+        if (dailyChecklistEnabled) {
+          navigateTopLevel(ChecklistRoute)
+        } else {
+          navigateTopLevel(TodayRoute)
+        }
+      }
       DeepLinkContract.DEST_QUICK_PICK -> {
         openQuickPickOnToday = true
-        navController.navigate(TodayRoute) {
-          popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-          launchSingleTop = true
-          restoreState = true
-        }
+        navigateTopLevel(TodayRoute)
       }
     }
     onDeepLinkConsumed()
@@ -103,63 +128,29 @@ fun ActShiftNavHost(
         NavigationBar {
           NavigationBarItem(
             selected = currentDestination.hasRoute<TodayRoute>(),
-            onClick = {
-              navController.navigate(TodayRoute) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-              }
-            },
+            onClick = { navigateTopLevel(TodayRoute) },
             icon = { Icon(Icons.Default.CalendarToday, contentDescription = null) },
             label = { Text("Today") },
           )
+          if (dailyChecklistEnabled) {
+            NavigationBarItem(
+              selected = currentDestination.hasRoute<ChecklistRoute>(),
+              onClick = { navigateTopLevel(ChecklistRoute) },
+              icon = { Icon(Icons.Default.CheckBox, contentDescription = null) },
+              label = { Text("Checklist") },
+            )
+          }
           NavigationBarItem(
             selected = currentDestination.hasRoute<QuickIdeasRoute>(),
-            onClick = {
-              navController.navigate(QuickIdeasRoute) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-              }
-            },
+            onClick = { navigateTopLevel(QuickIdeasRoute) },
             icon = { Icon(Icons.Default.Lightbulb, contentDescription = null) },
             label = { Text("Ideas") },
           )
           NavigationBarItem(
-            selected = currentDestination.hasRoute<InsightsRoute>(),
-            onClick = {
-              navController.navigate(InsightsRoute) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-              }
-            },
+            selected = currentDestination.hasRoute<LogRoute>(),
+            onClick = { navigateTopLevel(LogRoute) },
             icon = { Icon(Icons.Default.Insights, contentDescription = null) },
-            label = { Text("Insights") },
-          )
-          NavigationBarItem(
-            selected = currentDestination.hasRoute<HistoryRoute>(),
-            onClick = {
-              navController.navigate(HistoryRoute) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-              }
-            },
-            icon = { Icon(Icons.Default.History, contentDescription = null) },
-            label = { Text("History") },
-          )
-          NavigationBarItem(
-            selected = currentDestination.hasRoute<SettingsRoute>(),
-            onClick = {
-              navController.navigate(SettingsRoute) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-              }
-            },
-            icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-            label = { Text("Settings") },
+            label = { Text("Log") },
           )
         }
       }
@@ -218,8 +209,82 @@ fun ActShiftNavHost(
               ),
             )
           },
+          onOpenSettings = { navController.navigate(SettingsRoute) },
           openQuickPickOnLaunch = openQuickPickOnToday,
           onQuickPickLaunchConsumed = { openQuickPickOnToday = false },
+        )
+      }
+
+      composable<ChecklistRoute> {
+        val vm: ChecklistViewModel =
+          viewModel(
+            factory = ChecklistViewModel.factory(
+              checklistRepository = container.checklistRepository,
+              preferencesRepository = container.preferencesRepository,
+              activationRepository = container.activationRepository,
+            ),
+          )
+        var promotingItem by remember { mutableStateOf<ChecklistItem?>(null) }
+
+        promotingItem?.let { item ->
+          PromoteToBaSheet(
+            item = item,
+            onDismiss = { promotingItem = null },
+            onStartNow = { duration, category ->
+              promotingItem = null
+              vm.startAsBaActivityNow(item, duration, category) { activityId ->
+                navController.navigate(PreCheckInRoute(activityId))
+              }
+            },
+            onScheduleLater = { duration, category ->
+              promotingItem = null
+              navController.navigate(
+                ActivityEditorRoute(
+                  prefillTitle = item.title,
+                  prefillDurationMinutes = duration,
+                  prefillCategoryName = category.name,
+                  linkedChecklistItemId = item.id,
+                ),
+              )
+            },
+          )
+        }
+
+        ChecklistScreen(
+          viewModel = vm,
+          onOpenManageTasks = { navController.navigate(ChecklistManageRoute) },
+          onOpenSettings = { navController.navigate(SettingsRoute) },
+          enableNudgeControls = true,
+          onPromoteToBa = { promotingItem = it },
+        )
+      }
+
+      composable<ChecklistManageRoute> {
+        val vm: ChecklistManageViewModel =
+          viewModel(
+            factory = ChecklistManageViewModel.factory(
+              checklistRepository = container.checklistRepository,
+            ),
+          )
+        ChecklistManageScreen(
+          viewModel = vm,
+          onNavigateBack = { navController.popBackStack() },
+          enableNudgeControls = true,
+        )
+      }
+
+      composable<ChecklistHistoryRoute> {
+        val vm: ChecklistHistoryViewModel =
+          viewModel(
+            factory = ChecklistHistoryViewModel.factory(
+              checklistRepository = container.checklistRepository,
+              preferencesRepository = container.preferencesRepository,
+            ),
+          )
+        ChecklistHistoryScreen(
+          viewModel = vm,
+          exportManager = container.checklistExportManager,
+          onNavigateBack = { navController.popBackStack() },
         )
       }
 
@@ -244,6 +309,30 @@ fun ActShiftNavHost(
               ),
             )
           },
+          onOpenSettings = { navController.navigate(SettingsRoute) },
+        )
+      }
+
+      composable<LogRoute> {
+        val insightsVm: InsightsViewModel =
+          viewModel(
+            factory = InsightsViewModel.factory(
+              repository = container.activationRepository,
+              preferencesRepository = container.preferencesRepository,
+            ),
+          )
+        val historyVm: HistoryViewModel =
+          viewModel(
+            factory = HistoryViewModel.factory(
+              repository = container.activationRepository,
+              preferencesRepository = container.preferencesRepository,
+            ),
+          )
+        LogScreen(
+          insightsViewModel = insightsVm,
+          historyViewModel = historyVm,
+          exportManager = container.therapistExportManager,
+          onOpenSettings = { navController.navigate(SettingsRoute) },
         )
       }
 
@@ -258,13 +347,7 @@ fun ActShiftNavHost(
         InsightsScreen(
           viewModel = vm,
           exportManager = container.therapistExportManager,
-          onOpenSettings = {
-            navController.navigate(SettingsRoute) {
-              popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-              launchSingleTop = true
-              restoreState = true
-            }
-          },
+          onOpenSettings = { navController.navigate(SettingsRoute) },
         )
       }
 
@@ -291,9 +374,15 @@ fun ActShiftNavHost(
               calendarSyncEngine = container.calendarSyncEngine,
               alarmScheduler = container.alarmScheduler,
               notificationHelper = container.notificationHelper,
+              checklistRepository = container.checklistRepository,
             ),
           )
-        SettingsScreen(viewModel = vm)
+        SettingsScreen(
+          viewModel = vm,
+          onNavigateBack = { navController.popBackStack() },
+          onOpenChecklistManage = { navController.navigate(ChecklistManageRoute) },
+          onOpenChecklistHistory = { navController.navigate(ChecklistHistoryRoute) },
+        )
       }
 
       composable<ActivityEditorRoute> { backStackEntry ->
@@ -310,6 +399,7 @@ fun ActShiftNavHost(
               prefillTitle = route.prefillTitle,
               prefillDurationMinutes = route.prefillDurationMinutes,
               prefillCategory = prefillCategory,
+              linkedChecklistItemId = route.linkedChecklistItemId,
               preferencesRepository = container.preferencesRepository,
               quickIdeaRepository = container.quickIdeaRepository,
             ),

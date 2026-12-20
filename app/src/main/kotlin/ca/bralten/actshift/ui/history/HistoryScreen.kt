@@ -101,83 +101,95 @@ fun HistoryScreen(
       )
     },
   ) { innerPadding ->
-    if (uiState.allLogs.isEmpty()) {
-      Column(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(innerPadding)
-          .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
+    HistoryContent(
+      viewModel = viewModel,
+      onEditReflection = { editingItem = it },
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(innerPadding),
+    )
+  }
+}
+
+@Composable
+fun HistoryContent(
+  viewModel: HistoryViewModel,
+  onEditReflection: (ActivityWithLog) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+  if (uiState.allLogs.isEmpty()) {
+    Column(
+      modifier = modifier.padding(24.dp),
+      verticalArrangement = Arrangement.Center,
+    ) {
+      Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth(),
       ) {
-        Surface(
-          shape = RoundedCornerShape(20.dp),
-          color = MaterialTheme.colorScheme.surface,
-          tonalElevation = 1.dp,
-          modifier = Modifier.fillMaxWidth(),
+        Column(
+          modifier = Modifier.padding(20.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text(
-              text = "Your worksheet log is empty",
-              style = MaterialTheme.typography.titleLarge,
-            )
-            Text(
-              text = "Completed Before & After check-ins will appear here chronologically, just like the CCI Fun & Achievement worksheet.",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-        }
-      }
-    } else {
-      LazyColumn(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(innerPadding),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-      ) {
-        item {
-          FilterChip(
-            selected = uiState.onlyWithReflections,
-            onClick = viewModel::toggleOnlyWithReflections,
-            label = { Text("With reflections only") },
+          Text(
+            text = "Your worksheet log is empty",
+            style = MaterialTheme.typography.titleLarge,
+          )
+          Text(
+            text = "Completed Before & After check-ins will appear here chronologically, just like the CCI Fun & Achievement worksheet.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
+      }
+    }
+  } else {
+    LazyColumn(
+      modifier = modifier,
+      contentPadding = PaddingValues(16.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+      item {
+        FilterChip(
+          selected = uiState.onlyWithReflections,
+          onClick = viewModel::toggleOnlyWithReflections,
+          label = { Text("With reflections only") },
+        )
+      }
 
-        if (uiState.filteredLogs.isEmpty()) {
-          item {
-            Surface(
-              shape = RoundedCornerShape(18.dp),
-              color = MaterialTheme.colorScheme.surface,
-              tonalElevation = 1.dp,
-              modifier = Modifier.fillMaxWidth(),
+      if (uiState.filteredLogs.isEmpty()) {
+        item {
+          Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(
+              modifier = Modifier.padding(18.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-              Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-              ) {
-                Text(
-                  text = "No reflection notes yet",
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = "Tap \"Add reflection note\" on any completed activity to record what you noticed about yourself.",
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
+              Text(
+                text = "No reflection notes yet",
+                style = MaterialTheme.typography.titleMedium,
+              )
+              Text(
+                text = "Tap \"Add reflection note\" on any completed activity to record what you noticed about yourself.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
             }
           }
-        } else {
-          items(uiState.filteredLogs, key = { it.activity.id }) { item ->
-            WorksheetHistoryEntry(
-              item = item,
-              onEditReflection = { editingItem = item },
-            )
-          }
+        }
+      } else {
+        items(uiState.filteredLogs, key = { it.activity.id }) { item ->
+          WorksheetHistoryEntry(
+            item = item,
+            onEditReflection = { onEditReflection(item) },
+          )
         }
       }
     }

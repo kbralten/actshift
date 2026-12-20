@@ -36,6 +36,7 @@ class ActivationRepository(
   private val alarmScheduler: AlarmScheduler,
   private val notificationHelper: NotificationHelper,
   private val widgetUpdater: WidgetUpdater = WidgetUpdater.NoOp,
+  private val onLinkedChecklistActivityCompleted: (suspend (Long, Long) -> Unit)? = null,
 ) {
 
   fun observeUpcomingAndActive(): Flow<List<ScheduledActivity>> =
@@ -68,6 +69,7 @@ class ActivationRepository(
     startEpochMs: Long,
     recurrenceType: RecurrenceType,
     weeklyDays: Set<DayOfWeek> = emptySet(),
+    linkedChecklistItemId: Long? = null,
   ): Long {
     val cleanTitle = title.trim().ifEmpty { "Mindful Activity" }
     val safeDuration = durationMinutes.coerceIn(1, 240)
@@ -84,6 +86,7 @@ class ActivationRepository(
             scheduledStartEpochMs = startEpochMs,
             durationMinutes = safeDuration,
             status = ActivityStatus.SCHEDULED,
+            linkedChecklistItemId = linkedChecklistItemId,
           ),
         )
       val entity = scheduledActivityDao.getById(insertedId)
@@ -352,6 +355,10 @@ class ActivationRepository(
     scheduledActivityDao.markCompleted(activityId, completedAtMs = nowMs)
     alarmScheduler.cancelAlarmsForActivity(activityId)
     notificationHelper.cancelNotificationsForActivity(activityId)
+    val linkedItemId = scheduledActivityDao.getById(activityId)?.linkedChecklistItemId
+    if (linkedItemId != null) {
+      onLinkedChecklistActivityCompleted?.invoke(linkedItemId, nowMs)
+    }
     widgetUpdater.requestUpdate()
   }
 

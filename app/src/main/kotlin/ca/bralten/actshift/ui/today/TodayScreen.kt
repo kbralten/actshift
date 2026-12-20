@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -70,6 +71,7 @@ fun TodayScreen(
   onOpenTimer: (Long) -> Unit,
   onOpenPostCheckIn: (Long) -> Unit,
   onScheduleSuggestion: (ActivitySuggestion) -> Unit = {},
+  onOpenSettings: () -> Unit = {},
   openQuickPickOnLaunch: Boolean = false,
   onQuickPickLaunchConsumed: () -> Unit = {},
   modifier: Modifier = Modifier,
@@ -160,6 +162,9 @@ fun TodayScreen(
         actions = {
           IconButton(onClick = { showQuickPickSheet = true }) {
             Icon(Icons.Default.Lightbulb, contentDescription = "Quick-Pick Ideas")
+          }
+          IconButton(onClick = onOpenSettings) {
+            Icon(Icons.Default.Settings, contentDescription = "Settings")
           }
         },
       )
