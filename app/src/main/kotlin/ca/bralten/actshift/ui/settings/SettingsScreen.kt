@@ -61,6 +61,7 @@ import ca.bralten.actshift.domain.ChecklistScheduler
 import ca.bralten.actshift.domain.model.ScheduleTimeGranularity
 import ca.bralten.actshift.domain.model.ThemeMode
 import ca.bralten.actshift.ui.components.TimeFormatters
+import ca.bralten.actshift.widget.DailyChecklistWidgetProvider
 import ca.bralten.actshift.widget.NextActivationWidgetProvider
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -260,6 +261,17 @@ fun SettingsScreen(
               modifier = Modifier.fillMaxWidth(),
             ) {
               Text("History / Export PDF")
+            }
+          }
+
+          val canPinChecklistWidget =
+            remember(context) { DailyChecklistWidgetProvider.isPinWidgetSupported(context) }
+          if (canPinChecklistWidget) {
+            OutlinedButton(
+              onClick = { DailyChecklistWidgetProvider.requestPinWidget(context) },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text("Add Checklist Widget to Home Screen")
             }
           }
         }

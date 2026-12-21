@@ -2,4 +2,6 @@
     <string name="app_name">ActShift</string>
     <string name="widget_name">ActShift Next Activation</string>
     <string name="widget_description">See your next scheduled activation and jump into a quick check-in.</string>
+    <string name="checklist_widget_name">ActShift Daily Checklist</string>
+    <string name="checklist_widget_description">Slim scrollable list of today\'s open checklist tasks to check off.</string>
 </resources>

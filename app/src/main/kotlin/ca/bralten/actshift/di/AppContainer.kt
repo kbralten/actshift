@@ -12,6 +12,7 @@ import ca.bralten.actshift.data.repository.ChecklistRepository
 import ca.bralten.actshift.data.repository.QuickIdeaRepository
 import ca.bralten.actshift.notifications.AlarmScheduler
 import ca.bralten.actshift.notifications.NotificationHelper
+import ca.bralten.actshift.widget.DailyChecklistWidgetProvider
 import ca.bralten.actshift.widget.NextActivationWidgetProvider
 import ca.bralten.actshift.widget.WidgetUpdater
 
@@ -64,6 +65,7 @@ class AppContainer(context: Context) {
       preferencesRepository = preferencesRepository,
       alarmScheduler = alarmScheduler,
       notificationHelper = notificationHelper,
+      widgetUpdater = WidgetUpdater { DailyChecklistWidgetProvider.requestUpdate(appContext) },
     )
   }
 }

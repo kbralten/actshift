@@ -15,6 +15,7 @@ import ca.bralten.actshift.domain.model.ChecklistStarterTemplate
 import ca.bralten.actshift.domain.model.HandledChecklistEntry
 import ca.bralten.actshift.notifications.AlarmScheduler
 import ca.bralten.actshift.notifications.NotificationHelper
+import ca.bralten.actshift.widget.WidgetUpdater
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -32,6 +33,7 @@ class ChecklistRepository(
   private val preferencesRepository: UserPreferencesRepository,
   private val alarmScheduler: AlarmScheduler,
   private val notificationHelper: NotificationHelper,
+  private val widgetUpdater: WidgetUpdater = WidgetUpdater.NoOp,
   private val random: Random = Random.Default,
   private val zoneId: ZoneId = ZoneId.systemDefault(),
 ) {
@@ -147,6 +149,7 @@ class ChecklistRepository(
     } else {
       cancelAllChecklistAlarmsAndNotifications()
     }
+    widgetUpdater.requestUpdate()
   }
 
   suspend fun setRolloverHour(
@@ -155,6 +158,7 @@ class ChecklistRepository(
   ) {
     preferencesRepository.setChecklistRolloverHour(hour)
     rescheduleAllAlarms(nowMs)
+    widgetUpdater.requestUpdate()
   }
 
   suspend fun setReviewEnabled(
@@ -211,6 +215,7 @@ class ChecklistRepository(
         ),
       )
     rescheduleAllAlarms(nowMs)
+    widgetUpdater.requestUpdate()
     return id
   }
 
@@ -253,6 +258,7 @@ class ChecklistRepository(
       ),
     )
     rescheduleAllAlarms(nowMs)
+    widgetUpdater.requestUpdate()
   }
 
   suspend fun archiveItem(
@@ -263,6 +269,7 @@ class ChecklistRepository(
     alarmScheduler.cancelChecklistItemNudge(itemId)
     notificationHelper.cancelChecklistNudgeNotification(itemId)
     cancelReviewIfAllHandled(nowMs)
+    widgetUpdater.requestUpdate()
   }
 
   suspend fun restoreItem(
@@ -282,6 +289,7 @@ class ChecklistRepository(
       ),
     )
     rescheduleAllAlarms(nowMs)
+    widgetUpdater.requestUpdate()
   }
 
   suspend fun deleteItem(
@@ -292,6 +300,7 @@ class ChecklistRepository(
     notificationHelper.cancelChecklistNudgeNotification(itemId)
     itemDao.deleteById(itemId)
     cancelReviewIfAllHandled(nowMs)
+    widgetUpdater.requestUpdate()
   }
 
   suspend fun moveItemUp(itemId: Long) {
@@ -322,6 +331,7 @@ class ChecklistRepository(
         itemDao.updateSortOrder(entity.id, idx)
       }
     }
+    widgetUpdater.requestUpdate()
   }
 
   suspend fun markDone(
@@ -377,6 +387,7 @@ class ChecklistRepository(
     notificationHelper.cancelChecklistNudgeNotification(itemId)
     cancelReviewIfAllHandled(nowMs)
     rescheduleItemNudge(itemId, nowMs)
+    widgetUpdater.requestUpdate()
   }
 
   suspend fun markDeferred(
@@ -408,6 +419,7 @@ class ChecklistRepository(
     notificationHelper.cancelChecklistNudgeNotification(itemId)
     cancelReviewIfAllHandled(nowMs)
     rescheduleItemNudge(itemId, nowMs)
+    widgetUpdater.requestUpdate()
   }
 
   suspend fun undoTodayAction(
@@ -425,6 +437,7 @@ class ChecklistRepository(
     )
     dailyLogDao.deleteByItemAndDate(itemId, today)
     rescheduleAllAlarms(nowMs)
+    widgetUpdater.requestUpdate()
   }
 
   suspend fun completeFromLinkedBaActivity(
@@ -505,6 +518,7 @@ class ChecklistRepository(
     if (!prefs.dailyChecklistEnabled) return
     finalizeMissedDays(nowMs)
     rescheduleAllAlarms(nowMs)
+    widgetUpdater.requestUpdate()
   }
 
   suspend fun rescheduleAllAlarms(nowMs: Long = System.currentTimeMillis()) {

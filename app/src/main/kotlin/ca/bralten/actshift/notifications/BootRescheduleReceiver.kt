@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import ca.bralten.actshift.ActShiftApplication
+import ca.bralten.actshift.widget.DailyChecklistWidgetProvider
 import ca.bralten.actshift.widget.NextActivationWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,7 @@ class BootRescheduleReceiver : BroadcastReceiver() {
         app.container.activationRepository.rescheduleAllAlarms()
         app.container.checklistRepository.rescheduleAllAlarms()
         NextActivationWidgetProvider.requestUpdate(context)
+        DailyChecklistWidgetProvider.requestUpdate(context)
       } finally {
         pendingResult.finish()
       }
