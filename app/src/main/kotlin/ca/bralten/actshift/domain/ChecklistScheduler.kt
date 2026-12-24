@@ -63,6 +63,23 @@ object ChecklistScheduler {
       !item.nextAvailableDate.isAfter(today) &&
       (item.deferredUntilDate == null || !item.deferredUntilDate.isAfter(today))
 
+  /**
+   * Returns true if [item] is open & visible on [today] and does not have a daytime nudge
+   * scheduled later on the same logical day (after [nowMs]).
+   */
+  fun isDueForReviewSweep(
+    item: ChecklistItem,
+    today: LocalDate,
+    nowMs: Long,
+    rolloverHour: Int,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+  ): Boolean {
+    if (!isOpenAndVisible(item, today)) return false
+    val nudgeMinutes = item.nudgeTimeMinutes ?: return true
+    val nudgeEpochMs = nextTriggerEpochMsForLogicalTime(today, nudgeMinutes, rolloverHour, zoneId)
+    return nudgeEpochMs <= nowMs
+  }
+
   fun isOpenOnLogicalDate(
     item: ChecklistItem,
     logicalDate: LocalDate,

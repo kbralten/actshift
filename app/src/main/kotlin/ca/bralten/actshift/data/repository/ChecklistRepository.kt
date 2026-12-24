@@ -468,7 +468,15 @@ class ChecklistRepository(
       val openCount =
         itemDao.getAllActive()
           .map { it.toDomain() }
-          .count { ChecklistScheduler.isOpenAndVisible(it, today) }
+          .count {
+            ChecklistScheduler.isDueForReviewSweep(
+              item = it,
+              today = today,
+              nowMs = nowMs,
+              rolloverHour = prefs.checklistRolloverHour,
+              zoneId = zoneId,
+            )
+          }
       if (openCount > 0) {
         notificationHelper.showChecklistReviewNotification(openCount)
       }

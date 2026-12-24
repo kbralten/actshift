@@ -129,4 +129,39 @@ class ChecklistSchedulerTest {
     assertNull(ChecklistScheduler.nextItemNudgeEpochMs(resting.copy(isActive = false), nowMs, 4, zone))
     assertNull(ChecklistScheduler.nextItemNudgeEpochMs(resting.copy(nudgeTimeMinutes = null), nowMs, 4, zone))
   }
+
+  @Test
+  fun isDueForReviewSweepExcludesItemsWithFutureNudgeToday() {
+    val today = LocalDate.of(2026, 12, 20)
+    val sweepAt7Pm = epoch("2026-12-20", 19, 0)
+    val base =
+      ChecklistItem(
+        id = 1L,
+        title = "Brush teeth",
+        note = null,
+        cadenceType = ChecklistCadenceType.DAILY,
+        intervalMinDays = 1,
+        intervalMaxDays = 1,
+        nudgeTimeMinutes = null,
+        isActive = true,
+        sortOrder = 0,
+        createdLogicalDate = today.minusDays(2),
+        nextAvailableDate = today,
+        deferredUntilDate = null,
+      )
+
+    // No nudge -> due for sweep
+    assertTrue(ChecklistScheduler.isDueForReviewSweep(base, today, sweepAt7Pm, 4, zone))
+    // Past nudge (2:00 PM) -> due for sweep
+    assertTrue(ChecklistScheduler.isDueForReviewSweep(base.copy(nudgeTimeMinutes = 14 * 60), today, sweepAt7Pm, 4, zone))
+    // Exact same time (7:00 PM) -> due for sweep
+    assertTrue(ChecklistScheduler.isDueForReviewSweep(base.copy(nudgeTimeMinutes = 19 * 60), today, sweepAt7Pm, 4, zone))
+    // Future nudge same evening (9:30 PM) -> excluded
+    assertFalse(ChecklistScheduler.isDueForReviewSweep(base.copy(nudgeTimeMinutes = 21 * 60 + 30), today, sweepAt7Pm, 4, zone))
+    // Late-night future nudge after midnight (1:00 AM with 4:00 AM rollover) -> excluded
+    assertFalse(ChecklistScheduler.isDueForReviewSweep(base.copy(nudgeTimeMinutes = 60), today, sweepAt7Pm, 4, zone))
+    // Resting or deferred -> excluded even with no nudge
+    assertFalse(ChecklistScheduler.isDueForReviewSweep(base.copy(nextAvailableDate = today.plusDays(1)), today, sweepAt7Pm, 4, zone))
+    assertFalse(ChecklistScheduler.isDueForReviewSweep(base.copy(deferredUntilDate = today.plusDays(1)), today, sweepAt7Pm, 4, zone))
+  }
 }

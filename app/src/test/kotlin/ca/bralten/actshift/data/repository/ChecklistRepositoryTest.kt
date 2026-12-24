@@ -203,6 +203,39 @@ class ChecklistRepositoryTest {
   }
 
   @Test
+  fun reviewSweepExcludesTasksWithFutureReminderToday() = runTest {
+    val h = createHarness()
+    val sweep7Pm = epoch("2026-12-20", 19, 0)
+    h.repo.setDailyChecklistEnabled(true, sweep7Pm)
+
+    // Only task left has a 9:30 PM reminder -> 7:00 PM sweep should not fire
+    h.repo.createItem(
+      title = "Brush teeth",
+      note = null,
+      cadenceType = ChecklistCadenceType.DAILY,
+      intervalMinDays = 1,
+      intervalMaxDays = 1,
+      nudgeTimeMinutes = 21 * 60 + 30,
+      nowMs = sweep7Pm,
+    )
+    h.repo.handleReviewSweepFired(sweep7Pm)
+    assertTrue(h.notifications.shownReviewCounts.isEmpty())
+
+    // Adding a task with no nudge (or a past nudge) triggers sweep with count 1 (still excludes 9:30 PM task)
+    h.repo.createItem(
+      title = "Water plants",
+      note = null,
+      cadenceType = ChecklistCadenceType.ELASTIC,
+      intervalMinDays = 2,
+      intervalMaxDays = 2,
+      nudgeTimeMinutes = null,
+      nowMs = sweep7Pm,
+    )
+    h.repo.handleReviewSweepFired(sweep7Pm)
+    assertEquals(listOf(1), h.notifications.shownReviewCounts)
+  }
+
+  @Test
   fun reorderingMovesItemsUpAndDown() = runTest {
     val h = createHarness()
     val now = epoch("2026-12-20", 12, 0)
