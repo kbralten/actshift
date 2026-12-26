@@ -316,7 +316,7 @@ open class NotificationHelper(private val context: Context) {
       )
 
     val bodyText = item.note?.takeIf { it.isNotBlank() } ?: "Gentle nudge — open when you're ready."
-    val notification =
+    val builder =
       NotificationCompat.Builder(context, CHANNEL_CHECKLIST_NUDGES)
         .setSmallIcon(R.drawable.ic_stat_actshift)
         .setContentTitle(item.title)
@@ -325,10 +325,11 @@ open class NotificationHelper(private val context: Context) {
         .setAutoCancel(true)
         .setContentIntent(contentIntent)
         .addAction(0, "Done", doneIntent)
-        .addAction(0, "Defer", deferIntent)
-        .build()
+    if (item.canDefer) {
+      builder.addAction(0, "Defer", deferIntent)
+    }
 
-    notifyIfPermitted(notificationId, notification)
+    notifyIfPermitted(notificationId, builder.build())
   }
 
   open fun cancelChecklistNudgeNotification(itemId: Long) {

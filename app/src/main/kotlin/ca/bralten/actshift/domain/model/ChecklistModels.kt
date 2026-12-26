@@ -28,6 +28,11 @@ data class ChecklistItem(
   val nextAvailableDate: LocalDate,
   val deferredUntilDate: LocalDate?,
 ) {
+  val canDefer: Boolean
+    get() =
+      cadenceType == ChecklistCadenceType.ELASTIC &&
+        !(intervalMinDays.coerceAtLeast(1) == 1 && intervalMaxDays.coerceAtLeast(1) == 1)
+
   fun cadenceSummary(): String =
     when (cadenceType) {
       ChecklistCadenceType.DAILY -> "Every day"

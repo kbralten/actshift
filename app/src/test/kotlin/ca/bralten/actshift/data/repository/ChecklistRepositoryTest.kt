@@ -236,6 +236,23 @@ class ChecklistRepositoryTest {
   }
 
   @Test
+  fun everydayTasksCannotBeDeferred() = runTest {
+    val h = createHarness()
+    val now = epoch("2026-12-20", 12, 0)
+    h.repo.setDailyChecklistEnabled(true, now)
+
+    val dailyId = h.repo.createItem("Brush teeth", null, ChecklistCadenceType.DAILY, 1, 1, nowMs = now)
+    val elastic1Id = h.repo.createItem("Vitamins", null, ChecklistCadenceType.ELASTIC, 1, 1, nowMs = now)
+
+    h.repo.markDeferred(dailyId, now)
+    h.repo.markDeferred(elastic1Id, now)
+
+    assertNull(h.logDao.getByItemAndDate(dailyId, LocalDate.of(2026, 12, 20)))
+    assertNull(h.logDao.getByItemAndDate(elastic1Id, LocalDate.of(2026, 12, 20)))
+    assertEquals(2, h.repo.observeOpenTasks(LocalDate.of(2026, 12, 20)).first().size)
+  }
+
+  @Test
   fun reorderingMovesItemsUpAndDown() = runTest {
     val h = createHarness()
     val now = epoch("2026-12-20", 12, 0)

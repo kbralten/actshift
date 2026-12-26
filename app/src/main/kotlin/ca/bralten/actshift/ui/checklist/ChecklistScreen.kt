@@ -270,12 +270,14 @@ private fun ChecklistTaskCard(
         }
       }
 
-      IconButton(onClick = onDefer) {
-        Icon(
-          imageVector = Icons.Outlined.Schedule,
-          contentDescription = "Defer to tomorrow",
-          tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+      if (item.canDefer) {
+        IconButton(onClick = onDefer) {
+          Icon(
+            imageVector = Icons.Outlined.Schedule,
+            contentDescription = "Defer to tomorrow",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
       }
 
       IconButton(onClick = onSkip) {

@@ -396,6 +396,7 @@ class ChecklistRepository(
   ) {
     finalizeMissedDays(nowMs)
     val entity = itemDao.getById(itemId) ?: return
+    if (!entity.toDomain().canDefer) return
     val prefs = preferencesRepository.getCurrent()
     val today = ChecklistScheduler.logicalDateFor(nowMs, prefs.checklistRolloverHour, zoneId)
     val existingTodayLog = dailyLogDao.getByItemAndDate(itemId, today)
